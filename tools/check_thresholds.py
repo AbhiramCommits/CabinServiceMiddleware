@@ -36,6 +36,8 @@ def main() -> int:
     if ipc is None:
         failures.append("results/ipc_latency.json is missing (run bench_ipc)")
     else:
+        if ipc.get("mode") != "paced":
+            failures.append("results/ipc_latency.json must come from bench_ipc --rate")
         p99 = float(ipc["p99_us"])
         limit = float(thresholds["max_ipc_p99_us"])
         print(
@@ -44,6 +46,20 @@ def main() -> int:
         )
         if p99 > limit:
             failures.append(f"IPC p99 {p99:.1f} us exceeds {limit:.1f} us")
+
+    throughput = load("ipc_throughput.json")
+    if throughput is None:
+        failures.append(
+            "results/ipc_throughput.json is missing (run bench_ipc without --rate)"
+        )
+    else:
+        rate = float(throughput["messages_per_sec"])
+        floor = float(thresholds["min_ipc_msgs_per_sec"])
+        print(f"IPC throughput: {rate:.0f} msg/s (floor {floor:.0f} msg/s)")
+        if rate < floor:
+            failures.append(f"IPC throughput {rate:.0f} msg/s below {floor:.0f} msg/s")
+        if int(throughput["dropped"]) > 0:
+            failures.append(f"IPC throughput run dropped {throughput['dropped']} messages")
 
     profile = load("personalization.json")
     if profile is None:
