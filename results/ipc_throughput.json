@@ -1,0 +1,19 @@
+{
+  "benchmark": "ipc_publish_latency",
+  "host": "runnervmee2he",
+  "compiler": "GNU 15.2.0",
+  "build_type": "Release",
+  "mode": "flat_out",
+  "target_msgs_per_sec": 0,
+  "messages": 200000,
+  "payload_bytes": 64,
+  "subscribers": 2,
+  "samples": 400000,
+  "p50_us": 1447.000,
+  "p95_us": 2375.000,
+  "p99_us": 2893.000,
+  "max_us": 8626.000,
+  "messages_per_sec": 151926.158,
+  "elapsed_us": 1316429.000,
+  "dropped": 0
+}

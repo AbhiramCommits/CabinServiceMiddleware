@@ -1,0 +1,10 @@
+{
+  "benchmark": "can_frame_to_service_event",
+  "interface": "vcan0",
+  "frames": 5000,
+  "lost": 0,
+  "p50_us": 49.8,
+  "p95_us": 59.9,
+  "p99_us": 72.4,
+  "max_us": 910.0
+}
