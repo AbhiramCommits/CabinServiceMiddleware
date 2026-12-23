@@ -122,9 +122,15 @@ or `./scripts/ci_local.sh` for most of CI at once. Formatting uses clang-format 
 
 ## What I learned
 
-- TODO
-- TODO
-- TODO
+- **I was measuring my own backlog.** My first latency test published as fast as it could, so its p99 of 5 to 10 ms was mostly
+  queueing. At a fixed 5,000 messages per second the p99 is 117 µs. Latency and throughput need separate tests.
+- **Impossible numbers are a clue.** The coverage tool reported negative counts, which looked like a tool bug. The cause was
+  threads racing on the counters, and atomic updates fixed it.
+- **Shutdown code has races too.** My broker closed its wake pipe while another thread could still write to it.
+- **A test limit has to be checked.** My fuzz script looked for the compiler name in a file that never contains it, so the time
+  limit was never applied.
+- **Tight limits are useful only when the measurement is right.** After fixing the benchmark I could lower the latency limit from
+  2.6 ms to 1 ms.
 
 ## Licence
 
