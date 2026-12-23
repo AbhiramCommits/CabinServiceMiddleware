@@ -8,7 +8,7 @@ Everything runs on an ordinary Linux or macOS machine; SocketCAN needs Linux.
 
 ## Results
 
-Measured in CI on a GitHub-hosted Ubuntu 24.04 runner.
+Measured in CI on a GitHub-hosted Ubuntu 26.04 runner.
 
 | What | p50 | p95 | p99 | Max |
 | --- | ---: | ---: | ---: | ---: |
