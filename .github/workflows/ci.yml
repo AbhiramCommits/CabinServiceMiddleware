@@ -25,7 +25,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install tooling
-        run: sudo apt-get update && sudo apt-get install -y clang-format clang-tidy
+        # Pinned: other clang-format versions lay out brace-initialised structs differently.
+        run: |
+          sudo apt-get update && sudo apt-get install -y clang-tidy
+          python3 -m venv "$RUNNER_TEMP/clang-format"
+          "$RUNNER_TEMP/clang-format/bin/pip" install clang-format==20.1.8
+          echo "$RUNNER_TEMP/clang-format/bin" >> "$GITHUB_PATH"
       - name: Configure for clang-tidy
         run: cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
       - name: clang-format --dry-run --Werror
@@ -111,7 +116,10 @@ jobs:
       - name: Build Debug and Release
         run: ./scripts/build.sh
       - name: IPC benchmark (Release)
-        run: ./build-release/bench_ipc --messages 200000 --payload-bytes 64 --subscribers 2
+        run: |
+          ./build-release/bench_ipc --messages 50000 --rate 5000 --payload-bytes 64 --subscribers 2
+          ./build-release/bench_ipc --messages 200000 --payload-bytes 64 --subscribers 2 \
+            --out results/ipc_throughput.json
       - name: End-to-end demo + profile-apply p95
         run: ./scripts/demo.sh
       - name: Coverage for src/
@@ -157,6 +165,12 @@ jobs:
           mkdir -p results
           ctest --test-dir build -R SocketCan --output-on-failure \
             2>&1 | tee results/vcan.log
+      - name: CAN frame to service event latency
+        run: |
+          sudo apt-get install -y can-utils
+          cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DCABIN_BUILD_TESTS=OFF
+          cmake --build build-release -j "$CMAKE_BUILD_PARALLEL_LEVEL"
+          ./scripts/run_vcan_latency.sh vcan0 5000
       - uses: actions/upload-artifact@v4
         if: always()
         with:

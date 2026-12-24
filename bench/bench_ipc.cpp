@@ -35,6 +35,8 @@ struct Args {
   std::uint64_t messages{10000};
   std::size_t payload_bytes{64};
   int subscribers{1};
+  std::uint64_t rate{0}; // messages per second; 0 publishes as fast as possible
+  std::string out{"results/ipc_latency.json"};
 };
 
 double percentile(const std::vector<std::uint64_t>& sorted, double fraction) {
@@ -72,7 +74,7 @@ void write_results(const Args& args, const std::vector<std::uint64_t>& samples,
                  status.error().message.c_str());
     return;
   }
-  std::ofstream out("results/ipc_latency.json", std::ios::trunc);
+  std::ofstream out(args.out, std::ios::trunc);
   out.setf(std::ios::fixed);
   out.precision(3);
   out << "{\n";
@@ -80,6 +82,8 @@ void write_results(const Args& args, const std::vector<std::uint64_t>& samples,
   out << "  \"host\": \"" << hostname() << "\",\n";
   out << "  \"compiler\": \"" << CABIN_COMPILER << "\",\n";
   out << "  \"build_type\": \"" << CABIN_BUILD_TYPE << "\",\n";
+  out << "  \"mode\": \"" << (args.rate > 0 ? "paced" : "flat_out") << "\",\n";
+  out << "  \"target_msgs_per_sec\": " << args.rate << ",\n";
   out << "  \"messages\": " << args.messages << ",\n";
   out << "  \"payload_bytes\": " << args.payload_bytes << ",\n";
   out << "  \"subscribers\": " << args.subscribers << ",\n";
@@ -100,7 +104,7 @@ void write_results(const Args& args, const std::vector<std::uint64_t>& samples,
       "p50=%.1f us p95=%.1f us p99=%.1f us max=%.1f us rate=%.0f msg/s "
       "dropped=%llu\n",
       p50, p95, p99, maximum, rate, static_cast<unsigned long long>(dropped));
-  std::printf("wrote results/ipc_latency.json\n");
+  std::printf("wrote %s\n", args.out.c_str());
 }
 
 } // namespace
@@ -115,10 +119,14 @@ int main(int argc, char** argv) {
       args.payload_bytes = static_cast<std::size_t>(std::atoi(argv[++i]));
     } else if (arg == "--subscribers" && i + 1 < argc) {
       args.subscribers = std::atoi(argv[++i]);
+    } else if (arg == "--rate" && i + 1 < argc) {
+      args.rate = static_cast<std::uint64_t>(std::strtoull(argv[++i], nullptr, 10));
+    } else if (arg == "--out" && i + 1 < argc) {
+      args.out = argv[++i];
     } else {
       std::fprintf(stderr,
                    "usage: bench_ipc [--messages N] [--payload-bytes B] "
-                   "[--subscribers S]\n");
+                   "[--subscribers S] [--rate MSGS_PER_SEC] [--out FILE]\n");
       return 2;
     }
   }
@@ -212,6 +220,7 @@ int main(int argc, char** argv) {
 
   const std::uint64_t total_expected =
       args.messages * static_cast<std::uint64_t>(args.subscribers);
+  const auto start = std::chrono::steady_clock::now();
   const std::uint64_t start_us = cabin::now_us();
   std::uint64_t last_receive_us = start_us;
   for (std::uint64_t index = 0; index < args.messages; ++index) {
@@ -219,7 +228,15 @@ int main(int argc, char** argv) {
     // First 8 bytes are the send timestamp; the rest is deterministic filler.
     cabin::Bytes message;
     message.reserve(args.payload_bytes);
-    message.append_u64(cabin::now_us());
+    std::uint64_t sent_us = cabin::now_us();
+    if (args.rate > 0) {
+      // Paced: time counts from when the message was due, so a stall also shows up
+      // in the messages that had to wait behind it.
+      const std::uint64_t due = index * 1000000U / args.rate;
+      std::this_thread::sleep_until(start + std::chrono::microseconds(due));
+      sent_us = start_us + due;
+    }
+    message.append_u64(sent_us);
     for (std::size_t byte = 8; byte < args.payload_bytes; ++byte) {
       message.append_u8(static_cast<std::uint8_t>((index + byte) & 0xFFu));
     }
@@ -229,8 +246,9 @@ int main(int argc, char** argv) {
                    published.error().message.c_str());
       break;
     }
-    if ((index & 0x3F) == 0) {
-      // Keep the in-flight window small so this measures latency, not loss.
+    if (args.rate == 0 && (index & 0x3F) == 0) {
+      // Cap the backlog at 2,048 deliveries so nothing is dropped. The broker is
+      // saturated here: this run measures throughput, and its delays are queueing.
       const std::uint64_t expected_so_far =
           (index + 1) * static_cast<std::uint64_t>(args.subscribers);
       for (int spin = 0; spin < 200; ++spin) {

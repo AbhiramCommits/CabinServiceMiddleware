@@ -1,19 +1,19 @@
 {
-  "mode": "fallback",
+  "mode": "libfuzzer",
   "seconds_per_target": 10,
   "targets": {
     "fuzz_frame": {
       "corpus_files": 33,
-      "executions": 200033,
+      "executions": 10097772,
       "log": "results/fuzz_frame.log",
-      "mode": "fallback",
+      "mode": "libfuzzer",
       "status": "clean"
     },
     "fuzz_signal_decode": {
       "corpus_files": 36,
-      "executions": 200036,
+      "executions": 1348357,
       "log": "results/fuzz_signal_decode.log",
-      "mode": "fallback",
+      "mode": "libfuzzer",
       "status": "clean"
     }
   }

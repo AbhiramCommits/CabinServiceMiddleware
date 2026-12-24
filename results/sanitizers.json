@@ -2,8 +2,8 @@
   "asan_ubsan": {
     "status": "clean",
     "build_dir": "build-asan",
-    "platform": "Darwin",
-    "options": "halt_on_error=1,detect_leaks=unsupported"
+    "platform": "Linux",
+    "options": "halt_on_error=1,detect_leaks=1"
   },
   "tsan": {
     "status": "clean",

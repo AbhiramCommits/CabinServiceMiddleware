@@ -54,6 +54,12 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/signals)
   cabin_set_warnings(cabin-services)
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_executable(bench_can ${CMAKE_CURRENT_SOURCE_DIR}/../bench/bench_can.cpp)
+  target_link_libraries(bench_can PRIVATE cabin_ipc)
+  cabin_set_warnings(bench_can)
+endif()
+
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../bench/bench_ipc.cpp)
   add_executable(bench_ipc ${CMAKE_CURRENT_SOURCE_DIR}/../bench/bench_ipc.cpp)
   target_link_libraries(bench_ipc PRIVATE cabin_ipc)
